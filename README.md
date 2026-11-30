@@ -25,3 +25,4 @@ No modifica archivos de Roblox ni inyecta código.
 - Los efectos visuales se guardan en una copia de seguridad en
   `%LOCALAPPDATA%\OptimizadorRoblox`; si algo falla, el programa la usa para restaurar.
 - Proyecto independiente, no afiliado a Roblox Corporation.
+- NOTA: el programa es de codigo abierto, aclare varias cosas al hacer el programa, eres libre de editarlo.
