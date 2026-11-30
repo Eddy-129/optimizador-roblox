@@ -4,7 +4,8 @@ Optimizador automático de Roblox para Windows 11
 
 Única función:
   1) Detectar cuando Roblox (el proceso del juego) está abierto.
-  2) Cambiar la resolución de pantalla a 1128 x 634.
+  2) Cambiar la resolución a la más baja razonable para ESTA pantalla
+     (misma proporción que la nativa, sin barras negras ni deformación).
   3) Poner la prioridad del proceso del juego en Alta (High).
   4) Reducir efectos visuales de Windows (transparencia y animaciones).
   5) Al cerrarse Roblox, restaurar la resolución y los efectos visuales
@@ -22,6 +23,7 @@ import ctypes
 import json
 import logging
 import logging.handlers
+import math
 import os
 import queue
 import subprocess
@@ -124,8 +126,13 @@ except ImportError:
 # --------------------------------------------------------------------------
 # Configuración
 # --------------------------------------------------------------------------
-TARGET_W = 1128
-TARGET_H = 634
+# Resolución dinámica: se calcula para cada equipo (ver choose_target_mode).
+MIN_SCALE = 0.66          # cada lado debe ser al menos el 66 % del nativo (calidad)
+MIN_LONG_SIDE = 1024      # nunca bajar de este lado largo (px)...
+MIN_SHORT_SIDE = 576      # ...ni de este lado corto (px): el juego sigue legible
+ASPECT_TOLERANCE = 0.01   # 1 % de diferencia máxima en la proporción
+KNOWN_ASPECTS = [("16:9", 16 / 9), ("16:10", 16 / 10), ("4:3", 4 / 3),
+                 ("5:4", 5 / 4), ("3:2", 3 / 2), ("21:9", 21 / 9), ("32:9", 32 / 9)]
 
 # Procesos que ejecutan realmente el juego (NO el launcher).
 GAME_EXE = "robloxplayerbeta.exe"        # versión de escritorio (la normal)
@@ -136,7 +143,7 @@ PRIORITY_RETRIES = 3                     # intentos para fijar la prioridad
 
 ST_WAITING = "Esperando a que inicies Roblox..."
 ST_DETECTED = "Roblox detectado."
-ST_RESOLUTION = f"Aplicando resolución {TARGET_W} × {TARGET_H}..."
+ST_RESOLUTION = "Aplicando resolución optimizada..."
 ST_PRIORITY = "Estableciendo prioridad Alta..."
 ST_VISUAL = "Desactivando efectos visuales..."
 ST_DONE = "Roblox optimizado correctamente."
@@ -153,6 +160,9 @@ DM_BITSPERPEL = 0x00040000
 DM_PELSWIDTH = 0x00080000
 DM_PELSHEIGHT = 0x00100000
 DM_DISPLAYFREQUENCY = 0x00400000
+DM_DISPLAYFIXEDOUTPUT = 0x20000000     # campo "cómo se muestra una resolución menor"
+DMDFO_STRETCH = 1                       # estirar a toda la pantalla (sin barras negras)
+DM_INTERLACED = 0x00000002              # modos entrelazados: se descartan
 
 DISP_ERRORS = {
     1: "se requiere reiniciar el equipo",
@@ -230,24 +240,90 @@ def get_current_mode():
     return dm
 
 
-def find_target_mode(current):
-    """Busca en los modos que Windows ofrece uno de exactamente TARGET_W x TARGET_H."""
-    candidates = []
-    i = 0
-    while True:
+def list_modes():
+    """Todos los modos de pantalla que Windows y la tarjeta gráfica ofrecen
+    (sin entrelazados)."""
+    modes = []
+    for i in range(20000):
         dm = _new_devmode()
         if not user32.EnumDisplaySettingsW(None, i, ctypes.byref(dm)):
             break
-        if dm.dmPelsWidth == TARGET_W and dm.dmPelsHeight == TARGET_H:
-            candidates.append(dm)
-        i += 1
-    if not candidates:
-        return None
-    return max(candidates, key=lambda m: (
-        m.dmBitsPerPel == current.dmBitsPerPel,
-        m.dmDisplayFrequency == current.dmDisplayFrequency,
-        m.dmDisplayFrequency,
-    ))
+        if dm.dmDisplayFlags & DM_INTERLACED:
+            continue
+        modes.append(dm)
+    return modes
+
+
+def _same_aspect(w1, h1, w2, h2):
+    """True si las dos resoluciones tienen la misma proporción (±ASPECT_TOLERANCE)."""
+    return abs(w1 * h2 - w2 * h1) <= ASPECT_TOLERANCE * w2 * h1
+
+
+def aspect_label(w, h):
+    ratio = w / h
+    for name, value in KNOWN_ASPECTS:
+        if abs(ratio - value) / value <= ASPECT_TOLERANCE:
+            return name
+    g = math.gcd(w, h)
+    return f"{w // g}:{h // g}"
+
+
+def detect_native(cur, modes):
+    """Resolución nativa: la mayor que Windows ofrece con la proporción de la
+    pantalla actual. Así, si la pantalla ya estaba en una resolución baja (por
+    ejemplo, tras un cierre inesperado), se sigue calculando sobre la nativa."""
+    best_w, best_h = cur.dmPelsWidth, cur.dmPelsHeight
+    for m in modes:
+        w, h = m.dmPelsWidth, m.dmPelsHeight
+        if _same_aspect(w, h, cur.dmPelsWidth, cur.dmPelsHeight) and w * h > best_w * best_h:
+            best_w, best_h = w, h
+    return best_w, best_h
+
+
+def choose_target_mode(cur, modes, nat_w, nat_h):
+    """Elige la resolución más baja RAZONABLE. Devuelve (modo, estado):
+         "ok"      -> hay que cambiar a ese modo
+         "already" -> la resolución actual ya es igual o inferior a la óptima
+         "none"    -> no hay ninguna resolución adecuada (no se cambia nada)
+    Condiciones de cada candidata:
+      - misma proporción que la nativa (sin barras negras ni deformación),
+      - menor que la nativa, pero al menos MIN_SCALE de cada lado (sin pixelado
+        excesivo) y nunca por debajo de MIN_LONG_SIDE × MIN_SHORT_SIDE,
+      - misma profundidad de color que la actual.
+    Entre las candidatas se toma la de menor área; si es posible, una que
+    conserve los Hz actuales."""
+    by_res = {}
+    for m in modes:
+        w, h = m.dmPelsWidth, m.dmPelsHeight
+        if not _same_aspect(w, h, nat_w, nat_h) or w * h >= nat_w * nat_h:
+            continue
+        if w / nat_w < MIN_SCALE or h / nat_h < MIN_SCALE:
+            continue
+        if max(w, h) < MIN_LONG_SIDE or min(w, h) < MIN_SHORT_SIDE:
+            continue
+        if m.dmBitsPerPel != cur.dmBitsPerPel:
+            continue
+        by_res.setdefault((w, h), []).append(m)
+    if not by_res:
+        return None, "none"
+    ordered = sorted(by_res, key=lambda r: r[0] * r[1])
+    chosen = next((r for r in ordered if any(
+        m.dmDisplayFrequency == cur.dmDisplayFrequency for m in by_res[r])), ordered[0])
+    best = max(by_res[chosen], key=lambda m: (
+        m.dmDisplayFrequency == cur.dmDisplayFrequency, m.dmDisplayFrequency))
+    if chosen[0] * chosen[1] >= cur.dmPelsWidth * cur.dmPelsHeight:
+        return best, "already"
+    return best, "ok"
+
+
+def _prepare_target(mode, stretch):
+    """Copia del modo con solo los campos necesarios. Con stretch=True se pide a
+    Windows/controlador que estire la imagen a toda la pantalla (sin barras)."""
+    dm = _limit_fields(DEVMODEW.from_buffer_copy(mode))
+    if stretch:
+        dm.dmFields |= DM_DISPLAYFIXEDOUTPUT
+        dm.dmDisplayFixedOutput = DMDFO_STRETCH
+    return dm
 
 
 def _change(dm, test):
@@ -268,39 +344,56 @@ class ResolutionManager:
 
     def apply(self):
         cur = get_current_mode()
-        if cur.dmPelsWidth == TARGET_W and cur.dmPelsHeight == TARGET_H:
-            return True, f"La resolución ya era {TARGET_W} × {TARGET_H}."
+        modes = list_modes()
+        nat_w, nat_h = detect_native(cur, modes)
+        info = f"pantalla {nat_w} × {nat_h}, proporción {aspect_label(nat_w, nat_h)}"
 
-        target = find_target_mode(cur)
-        if target is None:
+        target, status = choose_target_mode(cur, modes, nat_w, nat_h)
+        if status == "none":
             return False, (
-                f"Windows o el monitor no ofrecen el modo {TARGET_W} × {TARGET_H}, "
-                "así que no se cambió la resolución. Puedes crearlo como "
-                "resolución personalizada en el panel de tu tarjeta gráfica "
-                "(NVIDIA, AMD o Intel)."
+                f"No se cambió la resolución: Windows no ofrece una resolución "
+                f"inferior adecuada con la misma proporción ({info}). Cambiarla "
+                "provocaría barras negras, deformación o un pixelado excesivo."
             )
-        _limit_fields(target)
+        tw, th = target.dmPelsWidth, target.dmPelsHeight
+        if status == "already":
+            return True, (f"La resolución actual ({cur.dmPelsWidth} × "
+                          f"{cur.dmPelsHeight}) ya es igual o inferior a la "
+                          f"óptima ({tw} × {th}). No se cambió. ({info})")
 
-        code = _change(target, test=True)
+        # Se pide «estirar» para ocupar toda la pantalla; si el controlador no lo
+        # acepta, se prueba sin ese campo (misma proporción: sin deformación).
+        stretch = True
+        trial = _prepare_target(target, True)
+        code = _change(trial, test=True)
         if code != 0:
-            return False, (f"Windows rechazó {TARGET_W} × {TARGET_H}: "
-                           f"{_err(code)}. No se cambió la resolución.")
+            stretch = False
+            trial = _prepare_target(target, False)
+            code = _change(trial, test=True)
+        if code != 0:
+            return False, (f"Windows rechazó {tw} × {th}: {_err(code)}. "
+                           "No se cambió la resolución.")
 
         saved = _limit_fields(DEVMODEW.from_buffer_copy(cur))
-        code = _change(target, test=False)
+        if stretch:
+            saved.dmFields |= DM_DISPLAYFIXEDOUTPUT   # también se restaura el escalado
+        code = _change(trial, test=False)
         if code != 0:
-            return False, (f"No se pudo aplicar {TARGET_W} × {TARGET_H}: "
-                           f"{_err(code)}.")
+            return False, f"No se pudo aplicar {tw} × {th}: {_err(code)}."
 
         self.original = saved
         self.changed = True
 
         after = get_current_mode()
-        if after.dmPelsWidth != TARGET_W or after.dmPelsHeight != TARGET_H:
-            return False, (f"Se pidió {TARGET_W} × {TARGET_H}, pero Windows "
+        if after.dmPelsWidth != tw or after.dmPelsHeight != th:
+            return False, (f"Se pidió {tw} × {th}, pero Windows "
                            f"quedó en {after.dmPelsWidth} × {after.dmPelsHeight}.")
-        return True, (f"Resolución {TARGET_W} × {TARGET_H} a "
-                      f"{after.dmDisplayFrequency} Hz aplicada.")
+        msg = (f"Resolución {tw} × {th} a {after.dmDisplayFrequency} Hz aplicada "
+               f"({info}).")
+        if not stretch:
+            msg += (" El controlador no permitió forzar «estirar»; si ves barras "
+                    "negras, activa el escalado de GPU en el panel de tu tarjeta.")
+        return True, msg
 
     def restore(self):
         if not self.changed or self.original is None:
