@@ -3,7 +3,7 @@
 Programa para Windows 11 que optimiza Roblox automáticamente al abrirlo.
 
 ## Qué hace
-- Cambia la resolución a 1128 × 634 (si tu monitor/GPU la ofrece).
+- Cambia la resolucion a la mas baja posible-accecible.
 - Pone el proceso de Roblox en prioridad Alta (nunca Tiempo real).
 - Desactiva los efectos visuales de Windows para ganar rendimiento.
 - Al cerrar Roblox, restaura la resolución y los efectos originales.
@@ -16,7 +16,7 @@ No modifica archivos de Roblox ni inyecta código.
 2. Ábrelo y déjalo abierto mientras juegas.
 
 ## Ejecutar desde el código
-1. Instala Python 3.10 o superior (marca «Add Python to PATH»).
+1. Instala Python 3.10 o superior
 2. `py -m pip install -r requirements.txt`
 3. Doble clic en `roblox_optimizer.pyw`.
 
