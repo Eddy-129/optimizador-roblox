@@ -75,6 +75,42 @@ Entre ellos se encuentran:
 - `optimizador.log`: registro de funcionamiento y errores.
 - `visual_backup.json`: copia de seguridad de determinados ajustes visuales de Windows mientras se aplican las optimizaciones.
 
+## Pruebas de rendimiento
+
+Capturas reales tomadas en el mismo equipo y en el mismo mapa de Roblox, con y sin el optimizador. Los FPS se midieron con un medidor externo basado en [PresentMon](https://github.com/GameTechDev/PresentMon), que lee los fotogramas reales que muestra el juego (cuadro oscuro en la esquina: FPS actuales, promedio, 1% low y mínimo).
+
+**Equipo de prueba:** AMD Ryzen 5 7520U con Radeon Graphics (gráficos integrados), 15.2 GB de RAM, Windows 11, pantalla de 1920×1080 a 60 Hz.
+
+### Sin optimización
+
+Resolución nativa de 1920×1080.
+
+<p>
+  <img src="pruebas/sin-optimizacion-1.png" alt="Roblox sin optimización, promedio 29.3 FPS" width="49%">
+  <img src="pruebas/sin-optimizacion-2.png" alt="Roblox sin optimización, promedio 10.9 FPS" width="49%">
+</p>
+
+| Captura | Promedio | 1% low | Mínimo |
+|---|---|---|---|
+| sin-optimizacion-1 | 29.3 FPS | 4.8 FPS | 0.6 FPS |
+| sin-optimizacion-2 | 10.9 FPS | 9.0 FPS | 8.4 FPS |
+
+### Con optimización
+
+Con el optimizador activo (prioridad Alta, efectos visuales reducidos y resolución 1024×768 a 60 Hz).
+
+<p>
+  <img src="pruebas/con-optimizacion-1.png" alt="Roblox con optimización, promedio 41.6 FPS" width="49%">
+  <img src="pruebas/con-optimizacion-2.png" alt="Roblox con optimización, promedio 42.7 FPS" width="49%">
+</p>
+
+| Captura | Promedio | 1% low | Mínimo |
+|---|---|---|---|
+| con-optimizacion-1 | 41.6 FPS | 29.8 FPS | 14.9 FPS |
+| con-optimizacion-2 | 42.7 FPS | 30.1 FPS | 5.0 FPS |
+
+> Estas pruebas corresponden a un solo equipo y a un solo mapa. Los resultados pueden variar según el hardware, el juego y las condiciones de cada sesión.
+
 ## Consideraciones importantes
 
 - La resolución disponible depende de los modos que admitan Windows, la pantalla y sus controladores. Si no encuentra una opción adecuada, la aplicación no fuerza un cambio.
