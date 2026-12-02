@@ -1,28 +1,99 @@
-# Optimizador de Roblox
+# Roblox Optimizer
 
-Programa para Windows 11 que optimiza Roblox automáticamente al abrirlo.
+**Optimizador automático de Roblox para Windows 11**
 
-## Qué hace
-- Cambia la resolucion a la mas baja posible-accecible.
-- Pone el proceso de Roblox en prioridad Alta (nunca Tiempo real).
-- Desactiva los efectos visuales de Windows para ganar rendimiento.
-- Al cerrar Roblox, restaura la resolución y los efectos originales.
-- Botón «Iniciar Roblox» para abrir el cliente oficial desde el programa.
+Roblox Optimizer es una aplicación de escritorio desarrollada en Python que aplica determinados ajustes de Windows cuando detecta que Roblox está en ejecución. Su objetivo es reducir algunas cargas visuales del sistema y ajustar la prioridad del proceso del juego.
 
-No modifica archivos de Roblox ni inyecta código.
+La aplicación también permite iniciar el cliente oficial de Roblox y procura restaurar los ajustes temporales cuando termina la sesión.
 
-## Uso
-1. Descarga `OptimizadorRoblox.exe` desde la sección **Releases**.
-2. Ábrelo y déjalo abierto mientras juegas.
+## Características
 
-## Ejecutar desde el código
-1. Instala Python 3.10 o superior
-2. `py -m pip install -r requirements.txt`
-3. Doble clic en `roblox_optimizer.pyw`.
+- **Detección automática:** identifica los procesos del cliente de Roblox, incluida la versión de escritorio y la versión de Microsoft Store.
+- **Resolución adaptativa:** consulta los modos que Windows ofrece para la pantalla y selecciona una resolución inferior compatible, conservando la proporción de imagen y evitando reducciones excesivas.
+- **Prioridad Alta:** intenta establecer la prioridad del proceso del juego en **Alta (High)**. Nunca utiliza la prioridad **Tiempo real**.
+- **Efectos visuales de Windows:** reduce animaciones, transparencias y otros efectos visuales configurados por la aplicación.
+- **Restauración de ajustes:** al detectar que Roblox se cerró, intenta devolver la resolución y los efectos visuales a sus valores anteriores.
+- **Inicio desde la aplicación:** incluye un botón para abrir el cliente oficial de Roblox que ya está instalado en el equipo.
+- **Registro de actividad:** guarda eventos y errores en un archivo de registro para facilitar el diagnóstico.
+- **Recuperación de ajustes visuales:** utiliza una copia de seguridad para intentar recuperar la configuración visual si una sesión anterior terminó inesperadamente.
 
-## Avisos
-- Windows SmartScreen o el antivirus pueden marcar el .exe porque no está firmado.
-- Los efectos visuales se guardan en una copia de seguridad en
-  `%LOCALAPPDATA%\OptimizadorRoblox`; si algo falla, el programa la usa para restaurar.
-- Proyecto independiente, no afiliado a Roblox Corporation.
-- NOTA: el programa es de codigo abierto, aclare varias cosas al hacer el programa, eres libre de editarlo.
+## Funcionamiento
+
+1. Abre Roblox Optimizer.
+2. La aplicación queda a la espera de que se inicie Roblox.
+3. Cuando detecta el proceso del juego, aplica los ajustes disponibles.
+4. Mientras Roblox está abierto, comprueba su estado.
+5. Cuando detecta que el juego se cerró, intenta restaurar los ajustes temporales.
+
+También puedes iniciar Roblox con el botón **Iniciar Roblox** de la ventana del optimizador.
+
+## Requisitos
+
+- Windows 11.
+- Roblox instalado en el equipo.
+- Python 3.10 o superior, únicamente si ejecutas el proyecto desde el código fuente.
+
+## Descargar y ejecutar
+
+### Usar la versión ejecutable
+
+1. Entra en la sección [Releases](https://github.com/Eddy-129/optimizador-roblox/releases).
+2. Descarga el ejecutable de la versión que quieras utilizar.
+3. Abre Roblox Optimizer.
+4. Pulsa **Iniciar Roblox** o inicia el juego normalmente.
+5. Mantén abierta la aplicación mientras juegas para que pueda detectar el cierre de Roblox y restaurar los ajustes.
+
+### Ejecutar desde el código fuente
+
+1. Instala Python 3.10 o superior.
+2. Descarga o clona este repositorio.
+3. Abre una terminal en la carpeta del proyecto.
+4. Instala la dependencia:
+
+   ```bash
+   py -m pip install -r requirements.txt
+   ```
+
+5. Ejecuta la aplicación sin mostrar una ventana de consola:
+
+   ```bash
+   pythonw roblox_optimizer.pyw
+   ```
+
+El archivo `requirements.txt` contiene las dependencias externas necesarias.
+
+## Archivos de registro y respaldo
+
+La aplicación guarda sus archivos de soporte en:
+
+```text
+%LOCALAPPDATA%\\OptimizadorRoblox
+```
+
+Entre ellos se encuentran:
+
+- `optimizador.log`: registro de funcionamiento y errores.
+- `visual_backup.json`: copia de seguridad de determinados ajustes visuales de Windows mientras se aplican las optimizaciones.
+
+## Consideraciones importantes
+
+- La resolución disponible depende de los modos que admitan Windows, la pantalla y sus controladores. Si no encuentra una opción adecuada, la aplicación no fuerza un cambio.
+- El cambio de prioridad puede ser rechazado por Windows o por restricciones de permisos.
+- La prioridad Alta y los ajustes visuales no garantizan un aumento específico de FPS. Los resultados dependen del equipo, Roblox y las condiciones de cada sesión.
+- La aplicación modifica ajustes de Windows relacionados con la pantalla y los efectos visuales; por eso incluye mecanismos para intentar restaurarlos.
+- No modifica archivos de Roblox ni inyecta código en el juego.
+- Windows SmartScreen o algunos antivirus podrían mostrar advertencias sobre el ejecutable si no está firmado digitalmente.
+
+## Dependencias
+
+- [psutil](https://pypi.org/project/psutil/): permite detectar y administrar procesos.
+
+Las demás funciones utilizan módulos de la biblioteca estándar de Python y funciones nativas de Windows.
+
+## Licencia
+
+Este proyecto está distribuido bajo la licencia MIT. Consulta el archivo [LICENSE](LICENSE) para conocer los términos de uso, modificación y distribución.
+
+## Aviso legal
+
+Roblox Optimizer es un proyecto independiente. No está afiliado, asociado, patrocinado ni respaldado por Roblox Corporation.
